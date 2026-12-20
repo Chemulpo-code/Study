@@ -165,38 +165,9 @@ function authenticateToken(req, res, next) {
 
 // --- Роуты Авторизации ---
 
-// Регистрация
-app.post('/api/auth/register', async (req, res) => {
-  try {
-    const { username, password } = req.body;
-    if (!username || !password) {
-      return res.status(400).json({ error: 'Введите имя пользователя и пароль.' });
-    }
-
-    if (username.length < 3) {
-      return res.status(400).json({ error: 'Имя пользователя должно быть не менее 3 символов.' });
-    }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Пароль должен быть не менее 6 символов.' });
-    }
-
-    const existingUser = db.getUserByUsername(username);
-    if (existingUser) {
-      return res.status(400).json({ error: 'Это имя пользователя уже занято.' });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-    const user = db.createUser(username, passwordHash);
-
-    // Добавляем стартовые модули новому пользователю
-    createStarterContent(user.id);
-
-    const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
-    res.status(201).json({ token, user: { id: user.id, username: user.username, streak: 0 } });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Ошибка сервера при регистрации.' });
-  }
+// Регистрация отключена
+app.post('/api/auth/register', (req, res) => {
+  return res.status(403).json({ error: 'Регистрация новых пользователей отключена.' });
 });
 
 // Вход
@@ -1038,10 +1009,18 @@ async function syncEnvUser() {
       return;
     }
 
+    const existingUsers = db.getUsers();
+    if (existingUsers.length > 0) {
+      console.warn(
+        `Пользователь "${envUsername}" не найден. Создание нового аккаунта отключено, так как в базе уже есть пользователи: ${existingUsers.map(u => u.username).join(', ')}.`
+      );
+      return;
+    }
+
     const passwordHash = await bcrypt.hash(envPassword, 10);
     const user = db.createUser(envUsername, passwordHash);
     createStarterContent(user.id);
-    console.log(`Создан пользователь "${user.username}" из переменных окружения. Существующие данные не затронуты.`);
+    console.log(`Создан первый пользователь "${user.username}" из переменных окружения.`);
   } catch (error) {
     console.error('Ошибка синхронизации пользователя из переменных окружения:', error);
   }
