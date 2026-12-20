@@ -1013,7 +1013,43 @@ process.on('unhandledRejection', (reason) => {
   });
 });
 
+// Синхронизация пользователя из переменных окружения (Portainer / Docker)
+async function syncEnvUser() {
+  const envUsername = (process.env.ADMIN_USERNAME || '').trim();
+  const envPassword = process.env.ADMIN_PASSWORD || '';
+
+  if (!envUsername && !envPassword) return;
+  if (!envUsername || !envPassword) {
+    console.warn('Для синхронизации аккаунта задайте обе переменные: ADMIN_USERNAME и ADMIN_PASSWORD.');
+    return;
+  }
+
+  try {
+    const existingUser = db.getUserByUsername(envUsername);
+    if (existingUser) {
+      const isSame = await bcrypt.compare(envPassword, existingUser.passwordHash);
+      if (!isSame) {
+        const passwordHash = await bcrypt.hash(envPassword, 10);
+        db.updateUserPassword(existingUser.id, passwordHash);
+        console.log(`Пароль пользователя "${existingUser.username}" обновлён из переменных окружения. Данные сохранены.`);
+      } else {
+        console.log(`Пользователь "${existingUser.username}" уже синхронизирован с переменными окружения.`);
+      }
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(envPassword, 10);
+    const user = db.createUser(envUsername, passwordHash);
+    createStarterContent(user.id);
+    console.log(`Создан пользователь "${user.username}" из переменных окружения. Существующие данные не затронуты.`);
+  } catch (error) {
+    console.error('Ошибка синхронизации пользователя из переменных окружения:', error);
+  }
+}
+
 // Запуск сервера
-app.listen(PORT, () => {
-  console.log(`Сервер запущен на порту ${PORT}`);
+syncEnvUser().finally(() => {
+  app.listen(PORT, () => {
+    console.log(`Сервер запущен на порту ${PORT}`);
+  });
 });

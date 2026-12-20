@@ -105,6 +105,14 @@ const db = {
     return dataCache.users.map(ensureUserFeatures);
   },
 
+  updateUserPassword(userId, passwordHash) {
+    const user = this.getUserById(userId);
+    if (!user) return null;
+    user.passwordHash = passwordHash;
+    saveDb();
+    return user;
+  },
+
   getDailyPlan(userId, dateKey) {
     const user = this.getUserById(userId);
     if (!user) return null;
